@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1814">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DayPulse">
+<meta name="description" content="Smart daily schedule reminders for your routine">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>DayPulse</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #faf7f2;
+    --surface2: #ede8df;
+    --ink: #1a1814;
+    --ink2: #3d3a34;
+    --muted: #8c8780;
+    --border: rgba(26,24,20,0.1);
+    --study: #2d6a4f;
+    --study-bg: #d8f3dc;
+    --workout: #c1440e;
+    --workout-bg: #ffe8e0;
+    --meal: #b5871a;
+    --meal-bg: #fef3cd;
+    --care: #7b4fa6;
+    --care-bg: #f0e6ff;
+    --sleep: #1a4a7a;
+    --sleep-bg: #ddeeff;
+    --radius: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overscroll-behavior:none; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Instrument Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    padding-top: var(--safe-top);
+  }
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background:
+      radial-gradient(circle at 15% 85%, rgba(45,106,79,0.06) 0%, transparent 50%),
+      radial-gradient(circle at 85% 15%, rgba(193,68,14,0.05) 0%, transparent 50%);
+    pointer-events:none; z-index:0;
+  }
+
+  /* SPLASH SCREEN */
+  #splash {
+    position:fixed; inset:0; z-index:9999;
+    background: var(--ink);
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px;
+    animation: splashOut 0.5s ease 1.8s forwards;
+  }
+  @keyframes splashOut { to { opacity:0; pointer-events:none; } }
+  .splash-logo { font-family:'Syne',sans-serif; font-size:3rem; font-weight:800; color:#f5f0e8; letter-spacing:-2px; }
+  .splash-sub { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:4px; color:rgba(245,240,232,0.4); text-transform:uppercase; }
+  .splash-dots { display:flex; gap:8px; margin-top:8px; }
+  .splash-dot { width:6px; height:6px; border-radius:50%; background:rgba(245,240,232,0.3); animation: dotPulse 1.2s ease-in-out infinite; }
+  .splash-dot:nth-child(2) { animation-delay:0.2s; }
+  .splash-dot:nth-child(3) { animation-delay:0.4s; }
+  @keyframes dotPulse { 0%,100%{background:rgba(245,240,232,0.3)} 50%{background:rgba(245,240,232,0.9)} }
+
+  .app { max-width:480px; margin:0 auto; padding:20px 16px 110px; position:relative; z-index:1; }
+
+  /* HEADER */
+  .top-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 16px 0;
+    max-width:480px; margin:0 auto;
+    position:relative; z-index:2;
+  }
+  .app-name { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:800; color:var(--ink); letter-spacing:1px; }
+  .settings-btn {
+    width:36px; height:36px; border-radius:50%;
+    background:var(--surface); border:1.5px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:1rem;
+  }
+
+  /* CLOCK CARD */
+  .clock-card {
+    background:var(--ink); color:#f5f0e8;
+    border-radius:24px; padding:24px 22px;
+    margin-bottom:16px;
+    position:relative; overflow:hidden;
+    box-shadow:0 8px 32px rgba(26,24,20,0.2);
+  }
+  .clock-card::before {
+    content:''; position:absolute; top:-50px; right:-50px;
+    width:180px; height:180px; border-radius:50%;
+    background:rgba(255,255,255,0.03);
+  }
+  .clock-ring {
+    position:absolute; bottom:-70px; left:-30px;
+    width:220px; height:220px; border-radius:50%;
+    border:40px solid rgba(255,255,255,0.02);
+  }
+  .clock-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:4px; }
+  .clock-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:3px; text-transform:uppercase; color:rgba(245,240,232,0.35); }
+  #clock-time { font-family:'Syne',sans-serif; font-size:clamp(3rem,14vw,4.5rem); font-weight:800; letter-spacing:-3px; line-height:1; }
+  #clock-ampm { font-family:'Syne',sans-serif; font-size:1.2rem; font-weight:600; color:rgba(245,240,232,0.5); margin-top:8px; }
+  #clock-date { font-size:12px; color:rgba(245,240,232,0.4); margin-bottom:18px; margin-top:2px; }
+
+  .now-pill {
+    background:rgba(255,255,255,0.08); border-radius:100px;
+    padding:10px 16px; display:flex; align-items:center; gap:10px;
+    position:relative; z-index:1;
+  }
+  .pulse-dot { width:8px; height:8px; border-radius:50%; background:#4ade80; flex-shrink:0; animation:pGreen 1.5s ease-in-out infinite; }
+  @keyframes pGreen { 0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,0.5)} 50%{box-shadow:0 0 0 7px rgba(74,222,128,0)} }
+  .now-texts { flex:1; }
+  .now-lbl { font-size:9px; color:rgba(245,240,232,0.35); font-family:'DM Mono',monospace; letter-spacing:2px; text-transform:uppercase; }
+  #now-activity { font-size:13px; font-weight:600; color:#f5f0e8; }
+
+  /* NOTIF BANNER */
+  .notif-banner {
+    background:var(--surface); border:1.5px solid var(--border);
+    border-radius:var(--radius); padding:14px 16px;
+    margin-bottom:14px;
+    display:flex; align-items:center; gap:12px;
+    box-shadow:0 2px 12px rgba(26,24,20,0.06);
+  }
+  .notif-icon { font-size:1.5rem; flex-shrink:0; }
+  .notif-texts { flex:1; }
+  .notif-texts strong { font-size:13px; font-weight:600; display:block; }
+  .notif-texts span { font-size:11.5px; color:var(--muted); }
+  .notif-btn {
+    padding:8px 14px; border-radius:100px; border:none;
+    background:var(--ink); color:var(--bg);
+    font-size:12px; font-weight:600; cursor:pointer;
+    font-family:'Instrument Sans',sans-serif; white-space:nowrap;
+    transition:opacity 0.2s;
+  }
+  .notif-btn:active { opacity:0.8; }
+  .notif-btn.granted { background:var(--study); }
+  .notif-btn.denied { background:var(--muted); font-size:10px; cursor:default; }
+
+  /* PROGRESS */
+  .progress-card {
+    background:var(--surface); border:1.5px solid var(--border);
+    border-radius:var(--radius); padding:16px 18px;
+    margin-bottom:14px;
+    box-shadow:0 2px 12px rgba(26,24,20,0.04);
+  }
+  .progress-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .progress-label { font-size:13px; font-weight:600; }
+  .progress-pct { font-family:'DM Mono',monospace; font-size:13px; color:var(--muted); }
+  .pbar { height:7px; background:var(--surface2); border-radius:100px; overflow:hidden; }
+  .pbar-fill { height:100%; background:var(--ink); border-radius:100px; transition:width 1s ease; }
+  .progress-sub { font-size:11px; color:var(--muted); margin-top:8px; }
+
+  /* FILTER TABS */
+  .filter-tabs {
+    display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:16px;
+    scrollbar-width:none;
+  }
+  .filter-tabs::-webkit-scrollbar { display:none; }
+  .ftab {
+    padding:7px 14px; border-radius:100px;
+    border:1.5px solid var(--border); background:var(--surface);
+    color:var(--muted); font-size:12px; font-weight:500;
+    cursor:pointer; white-space:nowrap;
+    font-family:'Instrument Sans',sans-serif;
+    transition:all 0.15s; flex-shrink:0;
+  }
+  .ftab:active { transform:scale(0.96); }
+  .ftab.active { border-color:transparent; color:#fff; }
+  .ftab.all.active    { background:var(--ink); }
+  .ftab.study.active  { background:var(--study); }
+  .ftab.workout.active{ background:var(--workout); }
+  .ftab.meal.active   { background:var(--meal); }
+  .ftab.care.active   { background:var(--care); }
+  .ftab.sleep.active  { background:var(--sleep); }
+
+  /* SECTION HEADER */
+  .sec-hdr { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .sec-title { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); }
+  .count-badge { font-family:'DM Mono',monospace; font-size:10px; padding:3px 8px; border-radius:100px; background:var(--surface2); color:var(--muted); }
+
+  /* REMINDER CARDS */
+  .rem-list { display:flex; flex-direction:column; gap:10px; }
+  .rem-card {
+    background:var(--surface); border:1.5px solid var(--border);
+    border-radius:var(--radius); padding:14px 16px;
+    display:flex; align-items:center; gap:12px;
+    position:relative; overflow:hidden;
+    box-shadow:0 1px 8px rgba(26,24,20,0.05);
+    transition:transform 0.15s;
+  }
+  .rem-card:active { transform:scale(0.985); }
+  .rem-card::before {
+    content:''; position:absolute; left:0; top:0; bottom:0;
+    width:3px; border-radius:3px 0 0 3px;
+  }
+  .rem-card.study::before   { background:var(--study); }
+  .rem-card.workout::before { background:var(--workout); }
+  .rem-card.meal::before    { background:var(--meal); }
+  .rem-card.care::before    { background:var(--care); }
+  .rem-card.sleep::before   { background:var(--sleep); }
+  .rem-card.past    { opacity:0.4; }
+  .rem-card.active-now { border-color:transparent; box-shadow:0 0 0 2px var(--ink), 0 4px 24px rgba(26,24,20,0.1); }
+  .rem-card.next-up  { border-style:dashed; }
+
+  .rem-icon {
+    width:42px; height:42px; border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.2rem; flex-shrink:0;
+  }
+  .study   .rem-icon { background:var(--study-bg); }
+  .workout .rem-icon { background:var(--workout-bg); }
+  .meal    .rem-icon { background:var(--meal-bg); }
+  .care    .rem-icon { background:var(--care-bg); }
+  .sleep   .rem-icon { background:var(--sleep-bg); }
+
+  .rem-body { flex:1; min-width:0; }
+  .rem-time { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); margin-bottom:1px; }
+  .rem-name { font-size:13.5px; font-weight:600; color:var(--ink); }
+  .rem-desc { font-size:11.5px; color:var(--muted); margin-top:2px; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .rem-right { display:flex; flex-direction:column; align-items:flex-end; gap:7px; flex-shrink:0; }
+  .rem-cd {
+    font-family:'DM Mono',monospace; font-size:10.5px; font-weight:500;
+    padding:3px 9px; border-radius:100px;
+  }
+  .study   .rem-cd { background:var(--study-bg); color:var(--study); }
+  .workout .rem-cd { background:var(--workout-bg); color:var(--workout); }
+  .meal    .rem-cd { background:var(--meal-bg); color:var(--meal); }
+  .care    .rem-cd { background:var(--care-bg); color:var(--care); }
+  .sleep   .rem-cd { background:var(--sleep-bg); color:var(--sleep); }
+
+  .toggle-btn {
+    width:38px; height:22px; background:var(--surface2);
+    border-radius:100px; position:relative; cursor:pointer;
+    border:none; transition:background 0.2s; flex-shrink:0;
+  }
+  .toggle-btn::after {
+    content:''; position:absolute; top:3px; left:3px;
+    width:16px; height:16px; border-radius:50%;
+    background:white; transition:transform 0.2s;
+    box-shadow:0 1px 3px rgba(0,0,0,0.18);
+  }
+  .toggle-btn.on::after { transform:translateX(16px); }
+  .study.rem-card   .toggle-btn.on { background:var(--study); }
+  .workout.rem-card .toggle-btn.on { background:var(--workout); }
+  .meal.rem-card    .toggle-btn.on { background:var(--meal); }
+  .care.rem-card    .toggle-btn.on { background:var(--care); }
+  .sleep.rem-card   .toggle-btn.on { background:var(--sleep); }
+
+  .chip {
+    display:inline-flex; align-items:center; gap:4px;
+    padding:3px 8px; border-radius:100px;
+    font-size:9.5px; font-weight:700; font-family:'DM Mono',monospace;
+    letter-spacing:0.5px; margin-top:5px;
+  }
+  .chip.now  { background:#dcfce7; color:#15803d; }
+  .chip.done { background:var(--surface2); color:var(--muted); }
+  .chip.soon { background:var(--meal-bg); color:var(--meal); }
+
+  /* TOAST */
+  .toast-container {
+    position:fixed; top:calc(var(--safe-top) + 12px); left:50%; transform:translateX(-50%);
+    z-index:9998; width:min(440px, calc(100vw - 24px));
+    display:flex; flex-direction:column; gap:8px; pointer-events:none;
+  }
+  .toast {
+    background:var(--ink); color:#f5f0e8;
+    border-radius:14px; padding:13px 16px;
+    display:flex; align-items:center; gap:12px;
+    box-shadow:0 8px 32px rgba(26,24,20,0.3);
+    animation:slideDown 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    pointer-events:all;
+  }
+  .toast.out { animation:slideUp 0.3s ease-in forwards; }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideUp { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(-16px)} }
+  .t-emoji { font-size:1.3rem; flex-shrink:0; }
+  .t-body { flex:1; }
+  .t-title { font-size:13px; font-weight:600; }
+  .t-msg { font-size:11px; color:rgba(245,240,232,0.55); }
+  .t-close { background:none; border:none; color:rgba(245,240,232,0.4); cursor:pointer; font-size:18px; line-height:1; padding:0 4px; }
+
+  /* BOTTOM BAR */
+  .bottom-bar {
+    position:fixed; bottom:0; left:0; right:0;
+    background:rgba(245,240,232,0.97);
+    backdrop-filter:blur(20px);
+    border-top:1px solid var(--border);
+    padding:12px 20px calc(16px + var(--safe-bottom));
+    display:flex; align-items:center; gap:12px;
+    z-index:100;
+  }
+  .bar-info { flex:1; min-width:0; }
+  .bar-lbl { font-size:9px; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:1.5px; text-transform:uppercase; }
+  .bar-name { font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-time { font-size:11px; color:var(--muted); }
+
+  .snooze-btn {
+    padding:10px 16px; border-radius:100px;
+    border:1.5px solid var(--border); background:var(--surface);
+    color:var(--ink2); font-size:12px; font-weight:600;
+    cursor:pointer; font-family:'Instrument Sans',sans-serif;
+    display:flex; align-items:center; gap:6px; white-space:nowrap;
+    transition:all 0.15s;
+  }
+  .snooze-btn:active { transform:scale(0.96); background:var(--surface2); }
+
+  /* INSTALL BANNER (Android) */
+  #installBanner {
+    background:linear-gradient(135deg,#2d6a4f,#1a4a7a);
+    border-radius:var(--radius); padding:16px 18px;
+    margin-bottom:14px; display:none;
+    align-items:center; gap:12px;
+    box-shadow:0 4px 20px rgba(26,24,20,0.15);
+  }
+  #installBanner .ib-icon { font-size:1.5rem; flex-shrink:0; }
+  #installBanner .ib-text { flex:1; }
+  #installBanner .ib-text strong { font-size:13px; font-weight:600; color:#fff; display:block; }
+  #installBanner .ib-text span { font-size:11.5px; color:rgba(255,255,255,0.65); }
+  #installBanner .ib-btn {
+    padding:8px 14px; border-radius:100px; border:none;
+    background:rgba(255,255,255,0.15); color:#fff;
+    font-size:12px; font-weight:600; cursor:pointer;
+    font-family:'Instrument Sans',sans-serif; white-space:nowrap;
+    backdrop-filter:blur(4px);
+    transition:background 0.2s;
+  }
+  #installBanner .ib-btn:active { background:rgba(255,255,255,0.25); }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-logo">DayPulse</div>
+  <div class="splash-sub">Your Day, On Time</div>
+  <div class="splash-dots">
+    <div class="splash-dot"></div>
+    <div class="splash-dot"></div>
+    <div class="splash-dot"></div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastWrap"></div>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <span class="app-name">DayPulse ⚡</span>
+  <div class="settings-btn" onclick="toggleAll()">⚙️</div>
+</div>
+
+<div class="app">
+
+  <!-- CLOCK -->
+  <div class="clock-card">
+    <div class="clock-ring"></div>
+    <div class="clock-top">
+      <div>
+        <div class="clock-label">Current Time</div>
+        <div id="clock-time">00:00</div>
+        <div id="clock-ampm">AM</div>
+      </div>
+    </div>
+    <div id="clock-date">Loading...</div>
+    <div class="now-pill">
+      <div class="pulse-dot"></div>
+      <div class="now-texts">
+        <div class="now-lbl">Now Active</div>
+        <div id="now-activity">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTALL BANNER (shown when installable) -->
+  <div id="installBanner">
+    <div class="ib-icon">📲</div>
+    <div class="ib-text">
+      <strong>Install DayPulse</strong>
+      <span>Add to your home screen as an app</span>
+    </div>
+    <button class="ib-btn" id="installBtn" onclick="installApp()">Install</button>
+  </div>
+
+  <!-- NOTIF BANNER -->
+  <div class="notif-banner" id="notifBanner">
+    <div class="notif-icon">🔔</div>
+    <div class="notif-texts">
+      <strong>Enable Reminders</strong>
+      <span>Get notified 5 min before each activity</span>
+    </div>
+    <button class="notif-btn" id="notifBtn" onclick="askNotifPermission()">Enable</button>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-card">
+    <div class="progress-row">
+      <span class="progress-label">Today's Progress</span>
+      <span class="progress-pct" id="pctLabel">0%</span>
+    </div>
+    <div class="pbar"><div class="pbar-fill" id="pbarFill" style="width:0%"></div></div>
+    <div class="progress-sub" id="progressSub">Loading schedule status...</div>
+  </div>
+
+  <!-- FILTER TABS -->
+  <div class="filter-tabs">
+    <button class="ftab all active"     onclick="filter('all',this)">All</button>
+    <button class="ftab study"          onclick="filter('study',this)">📗 Study</button>
+    <button class="ftab workout"        onclick="filter('workout',this)">🔥 Workout</button>
+    <button class="ftab meal"           onclick="filter('meal',this)">🍽️ Meals</button>
+    <button class="ftab care"           onclick="filter('care',this)">✨ Care</button>
+    <button class="ftab sleep"          onclick="filter('sleep',this)">💤 Sleep</button>
+  </div>
+
+  <div class="sec-hdr">
+    <span class="sec-title">Today's Reminders</span>
+    <span class="count-badge" id="cntBadge">—</span>
+  </div>
+
+  <div class="rem-list" id="remList"></div>
+
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <div class="bar-info">
+    <div class="bar-lbl">Up Next</div>
+    <div class="bar-name" id="nextName">—</div>
+    <div class="bar-time" id="nextTime">—</div>
+  </div>
+  <button class="snooze-btn" onclick="snooze10()">⏰ +10 min</button>
+</div>
+
+<script>
+// ============================================================
+// SCHEDULE
+// ============================================================
+const SCHEDULE = [
+  {id:1,  time:"05:00", name:"Wake Up & Hydrate",        desc:"2 glasses warm lemon water, no phone, cold splash",       icon:"🌅", type:"care"},
+  {id:2,  time:"05:10", name:"Meditation & Journaling",  desc:"Breathing 5 min + meditation 10 min + gratitude 5 min",   icon:"🧘", type:"care"},
+  {id:3,  time:"05:30", name:"Morning Workout",           desc:"90 min home workout — warmup + session + cooldown",        icon:"💪", type:"workout"},
+  {id:4,  time:"07:00", name:"Morning Self-Care",         desc:"Shower, hair, face & skin routine, eye care",             icon:"🧴", type:"care"},
+  {id:5,  time:"07:45", name:"Breakfast",                 desc:"Protein-rich meal + fruits + nuts + multivitamin",        icon:"🍳", type:"meal"},
+  {id:6,  time:"08:15", name:"Study Block 1",             desc:"Hardest subject — 2 hrs deep focus (Pomodoro 50/10)",     icon:"📚", type:"study"},
+  {id:7,  time:"10:15", name:"Break + Eye Rest",          desc:"Palming eyes, herbal tea, no screen — 15 min",            icon:"👁️",  type:"care"},
+  {id:8,  time:"10:30", name:"Study Block 2",             desc:"Second subject — video lessons or practice problems",     icon:"📖", type:"study"},
+  {id:9,  time:"12:00", name:"Lunch",                     desc:"Dal, rice/roti, sabzi, salad — eat without screen",      icon:"🍽️", type:"meal"},
+  {id:10, time:"13:00", name:"Power Nap",                 desc:"20–25 min nap (set alarm!) — memory consolidation",      icon:"😴", type:"sleep"},
+  {id:11, time:"13:30", name:"Study Block 3 — Projects",  desc:"Coding, case studies, assignments (2 hrs)",               icon:"💻", type:"study"},
+  {id:12, time:"15:30", name:"Snack + Midday Care",       desc:"Fruits or nuts, rose water eyes, sunscreen reapply",     icon:"🫐", type:"care"},
+  {id:13, time:"16:00", name:"Study Block 4 — Revision",  desc:"Review today's learning, flashcards, mind maps (1.5 hrs)",icon:"📝", type:"study"},
+  {id:14, time:"17:30", name:"Free Time / Hobby",         desc:"Music, art, walk, or call a friend — 1 hour",            icon:"🌿", type:"care"},
+  {id:15, time:"18:30", name:"Dinner",                    desc:"Light balanced dinner — family time, no phone",          icon:"🍲", type:"meal"},
+  {id:16, time:"19:15", name:"Evening Learning",          desc:"Light reading, podcast, or finishing coursework (1.25 hrs)",icon:"🌙",type:"study"},
+  {id:17, time:"20:30", name:"Night Self-Care",           desc:"Face wash, night skincare, hair, eye care — 30 min",     icon:"🌛", type:"care"},
+  {id:18, time:"21:00", name:"Wind-Down & Planning",      desc:"Journal, tomorrow's plan, calm music, dim lights",       icon:"📔", type:"sleep"},
+  {id:19, time:"22:00", name:"Sleep Prep",                desc:"Warm milk, phone DND, breathe, lights out by 10:30",    icon:"💤", type:"sleep"},
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let toggles = {};
+let currentFilter = 'all';
+let notifGranted = false;
+let snoozedUntil = null;
+const notified = new Set();
+
+// Load saved toggles from localStorage
+function loadToggles() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('dp_toggles') || '{}');
+    SCHEDULE.forEach(s => { toggles[s.id] = saved[s.id] !== undefined ? saved[s.id] : true; });
+  } catch { SCHEDULE.forEach(s => { toggles[s.id] = true; }); }
+}
+function saveToggles() {
+  try { localStorage.setItem('dp_toggles', JSON.stringify(toggles)); } catch {}
+}
+
+loadToggles();
+
+// ============================================================
+// TIME UTILS
+// ============================================================
+function toMins(t) { const [h,m]=t.split(':').map(Number); return h*60+m; }
+function nowMins() { const n=new Date(); return n.getHours()*60+n.getMinutes(); }
+function fmt12(t) {
+  const [h,m]=t.split(':').map(Number);
+  const ap=h>=12?'PM':'AM'; const hh=h%12||12;
+  return `${hh}:${String(m).padStart(2,'0')} ${ap}`;
+}
+function cdStr(diffMins) {
+  if(diffMins<60) return `${diffMins}m`;
+  const h=Math.floor(diffMins/60), m=diffMins%60;
+  return m?`${h}h ${m}m`:`${h}h`;
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock() {
+  const now=new Date();
+  const h=now.getHours(), m=now.getMinutes();
+  const ap=h>=12?'PM':'AM';
+  const hh=h%12||12;
+  document.getElementById('clock-time').textContent=`${hh}:${String(m).padStart(2,'0')}`;
+  document.getElementById('clock-ampm').textContent=ap;
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('clock-date').textContent=`${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  // current activity
+  const nm=nowMins();
+  let cur=null;
+  for(let i=SCHEDULE.length-1;i>=0;i--) { if(toMins(SCHEDULE[i].time)<=nm){cur=SCHEDULE[i];break;} }
+  document.getElementById('now-activity').textContent=cur?`${cur.icon} ${cur.name}`:'🌅 Before Schedule';
+}
+
+// ============================================================
+// PROGRESS
+// ============================================================
+function updateProgress() {
+  const nm=nowMins();
+  const start=5*60, end=22*60+30;
+  const pct=Math.min(100,Math.max(0,Math.round((nm-start)/(end-start)*100)));
+  document.getElementById('pctLabel').textContent=pct+'%';
+  document.getElementById('pbarFill').style.width=pct+'%';
+  const done=SCHEDULE.filter(s=>toMins(s.time)<=nm).length;
+  document.getElementById('progressSub').textContent=`${done} of ${SCHEDULE.length} activities passed today`;
+}
+
+// ============================================================
+// RENDER CARDS
+// ============================================================
+function render() {
+  const nm=nowMins();
+  const list=document.getElementById('remList');
+  const filtered=currentFilter==='all'?SCHEDULE:SCHEDULE.filter(s=>s.type===currentFilter);
+  document.getElementById('cntBadge').textContent=`${filtered.length} reminders`;
+
+  // next upcoming
+  let next=null;
+  for(const s of SCHEDULE) { if(toMins(s.time)>nm){next=s;break;} }
+  if(next) {
+    document.getElementById('nextName').textContent=`${next.icon} ${next.name}`;
+    const cd=toMins(next.time)-nm;
+    document.getElementById('nextTime').textContent=`${fmt12(next.time)} · in ${cdStr(cd)}`;
+  } else {
+    document.getElementById('nextName').textContent='🌙 Day complete!';
+    document.getElementById('nextTime').textContent='Amazing work today 🎉';
+  }
+
+  list.innerHTML='';
+  filtered.forEach(item=>{
+    const im=toMins(item.time);
+    const diff=im-nm;
+    const isNow=im<=nm && nm<im+60;
+    const isPast=!isNow && nm>im;
+    const isNext=next && item.id===next.id;
+    const on=toggles[item.id];
+
+    const card=document.createElement('div');
+    card.className=`rem-card ${item.type} ${isPast?'past':''} ${isNow?'active-now':''} ${isNext&&!isNow?'next-up':''}`;
+
+    let chip='';
+    if(isNow) chip='<span class="chip now">● NOW</span>';
+    else if(isPast) chip='<span class="chip done">✓ Done</span>';
+    else if(isNext) chip=`<span class="chip soon">Next up</span>`;
+
+    const cdLabel=(!isPast&&!isNow&&diff>0)?`<div class="rem-cd">${cdStr(diff)}</div>`:'';
+
+    card.innerHTML=`
+      <div class="rem-icon">${item.icon}</div>
+      <div class="rem-body">
+        <div class="rem-time">${fmt12(item.time)}</div>
+        <div class="rem-name">${item.name}</div>
+        <div class="rem-desc">${item.desc}</div>
+        ${chip}
+      </div>
+      <div class="rem-right">
+        <button class="toggle-btn ${on?'on':''}" onclick="toggleItem(${item.id})"></button>
+        ${cdLabel}
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+// ============================================================
+// TOGGLE
+// ============================================================
+function toggleItem(id) {
+  toggles[id]=!toggles[id];
+  saveToggles();
+  render();
+  const item=SCHEDULE.find(s=>s.id===id);
+  toast(toggles[id]?'🔔':'🔕',`Reminder ${toggles[id]?'On':'Off'}`,item.name);
+}
+function toggleAll() {
+  const allOn=SCHEDULE.every(s=>toggles[s.id]);
+  SCHEDULE.forEach(s=>{toggles[s.id]=!allOn;});
+  saveToggles(); render();
+  toast(allOn?'🔕':'🔔',allOn?'All Reminders Off':'All Reminders On','Tap ⚙️ again to toggle back');
+}
+
+// ============================================================
+// FILTER
+// ============================================================
+function filter(type, btn) {
+  currentFilter=type;
+  document.querySelectorAll('.ftab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+async function askNotifPermission() {
+  if(!('Notification' in window)) { toast('⚠️','Not Supported','Use Chrome or Samsung Browser'); return; }
+  const p=await Notification.requestPermission();
+  applyNotifState(p);
+}
+function applyNotifState(p) {
+  const btn=document.getElementById('notifBtn');
+  if(p==='granted'){
+    notifGranted=true;
+    btn.textContent='✓ Active';
+    btn.classList.add('granted');
+    btn.onclick=null;
+    toast('🔔','Reminders Active!','You\'ll get notified 5 min before each activity');
+  } else if(p==='denied'){
+    btn.textContent='Blocked — Fix in Settings';
+    btn.classList.add('denied');
+    btn.onclick=null;
+  }
+}
+if(typeof Notification!=='undefined') {
+  if(Notification.permission==='granted') applyNotifState('granted');
+  else if(Notification.permission==='denied') applyNotifState('denied');
+}
+
+function sendNotif(title, body) {
+  if(!notifGranted) return;
+  try { new Notification(title,{body,icon:'icons/icon-192.png',badge:'icons/icon-72.png',vibrate:[200,100,200],requireInteraction:false}); } catch{}
+}
+
+function checkNotifs() {
+  if(!notifGranted) return;
+  const nm=nowMins();
+  const now=new Date();
+  const sec=now.getSeconds();
+  SCHEDULE.forEach(item=>{
+    if(!toggles[item.id]) return;
+    if(snoozedUntil && nm<snoozedUntil) return;
+    const im=toMins(item.time);
+    const k5=`${item.id}-5`, kn=`${item.id}-0`;
+    if(nm===im-5 && sec<15 && !notified.has(k5)){
+      notified.add(k5);
+      sendNotif(`⏰ In 5 min: ${item.name}`,item.desc);
+      toast(item.icon,`In 5 min: ${item.name}`,item.desc);
+    }
+    if(nm===im && sec<15 && !notified.has(kn)){
+      notified.add(kn);
+      sendNotif(`🔔 Time for: ${item.name}`,item.desc);
+      toast(item.icon,`Now: ${item.name}`,item.desc);
+    }
+  });
+}
+
+// ============================================================
+// SNOOZE
+// ============================================================
+function snooze10(){
+  snoozedUntil=nowMins()+10;
+  toast('😴','Snoozed 10 min','Reminders paused for 10 minutes');
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+let tc=0;
+function toast(emoji,title,msg){
+  const wrap=document.getElementById('toastWrap');
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML=`<span class="t-emoji">${emoji}</span><div class="t-body"><div class="t-title">${title}</div><div class="t-msg">${msg}</div></div><button class="t-close" onclick="rmToast(this.parentElement)">×</button>`;
+  wrap.appendChild(el);
+  setTimeout(()=>rmToast(el),4000);
+}
+function rmToast(el){
+  if(!el||!el.parentElement) return;
+  el.classList.add('out');
+  setTimeout(()=>el.remove(),350);
+}
+
+// ============================================================
+// PWA INSTALL PROMPT
+// ============================================================
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredPrompt=e;
+  const banner=document.getElementById('installBanner');
+  banner.style.display='flex';
+});
+function installApp(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(r=>{
+    if(r.outcome==='accepted') {
+      document.getElementById('installBanner').style.display='none';
+      toast('🎉','App Installed!','DayPulse added to your home screen');
+    }
+    deferredPrompt=null;
+  });
+}
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('installBanner').style.display='none';
+  toast('🎉','Installed!','DayPulse is now on your home screen');
+});
+
+// ============================================================
+// SERVICE WORKER REGISTER
+// ============================================================
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>{
+    console.log('SW registered');
+  }).catch(()=>{});
+}
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+function tick(){
+  updateClock(); updateProgress(); render(); checkNotifs();
+}
+tick();
+setInterval(tick, 10000);
+setInterval(updateClock, 1000);
+
+// Welcome toast
+setTimeout(()=>{
+  if(Notification.permission!=='granted')
+    toast('👋','Welcome to DayPulse!','Tap Enable to get reminders for your schedule');
+},2200);
+</script>
+</body>
+</html>
